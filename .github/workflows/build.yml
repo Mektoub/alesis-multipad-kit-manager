@@ -1,6 +1,7 @@
 # Paquets de l'application de bureau, sur chaque système (PyInstaller ne fait
 # pas de compilation croisée) : .deb sous Linux, installateur NSIS et zip sous
-# Windows, dmg et zip sous macOS (Apple Silicon), nommés avec la version de
+# Windows (signés par SignPath une fois le projet configuré), dmg et zip sous
+# macOS (Apple Silicon), nommés avec la version de
 # app-names.json (vérifiée), avec les fichiers des mises à jour (latest*.yml,
 # desktop/updater.js). Lancé à la main (onglet Actions) ; les paquets sont
 # des artefacts de l'exécution. Appelé par release.yml sur un tag vX.Y.Z (release
@@ -19,6 +20,10 @@ on:
         description: Serveur figé et test de fumée seulement, sans paquet
         type: boolean
         default: false
+    secrets:
+      SIGNPATH_API_TOKEN:
+        description: Jeton de l'API SignPath (signature des paquets Windows)
+        required: false
 
 # Runners figés (pas de *-latest), à changer quand GitHub retire une image ; la
 # liste est écrite deux fois (défaut de `os` et matrice : `env` n'y est pas lisible).
@@ -45,6 +50,11 @@ jobs:
     env:
       # LC_ALL=C : sous Linux, PyInstaller ne comprend la sortie de ldconfig qu'en anglais
       LC_ALL: C
+      # signature des paquets Windows par SignPath (docs/*/code-signing.md), une
+      # fois le projet configuré (variables et secret du dépôt) ; release-signing
+      # sur un tag vX.Y.Z, test-signing (certificat de test) sinon
+      SIGN: ${{ startsWith(matrix.os, 'windows') && !inputs.freeze-only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+      SIGNING_POLICY: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-signing' || 'test-signing' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -83,9 +93,85 @@ jobs:
           expected="$server $(node -p 'require("../app-names.json").version')"
           [[ "$("$exe" --version)" == "$expected" ]] || { echo "--version : $("$exe" --version), attendu : $expected" >&2; exit 1; }
       - name: Paquet (electron-builder)
-        if: ${{ !inputs.freeze-only }}
+        if: ${{ !inputs.freeze-only && runner.os != 'Windows' }}
         working-directory: desktop
         run: npm run package
+      # Windows, en deux temps : l'application (dossier), dont les exécutables
+      # sont signés, puis l'installateur et le zip construits à partir d'elle ;
+      # SignPath ne sait pas signer le contenu d'un installateur NSIS
+      - name: Application Windows (dossier)
+        if: ${{ !inputs.freeze-only && runner.os == 'Windows' }}
+        working-directory: desktop
+        run: |
+          npm run package -- --dir
+          mv dist/win-unpacked build/win-unpacked
+      - name: Exécutables à signer
+        id: application
+        if: ${{ env.SIGN == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: signpath-application
+          path: desktop/build/win-unpacked
+          retention-days: 1
+          if-no-files-found: error
+      - name: Signature des exécutables (SignPath, à approuver)
+        if: ${{ env.SIGN == 'true' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ env.SIGNING_POLICY }}
+          artifact-configuration-slug: application
+          github-artifact-id: ${{ steps.application.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: desktop/build/win-signed
+      - name: Installateur et zip Windows
+        if: ${{ !inputs.freeze-only && runner.os == 'Windows' }}
+        working-directory: desktop
+        run: npm run package -- --prepackaged "build/win-${{ env.SIGN == 'true' && 'signed' || 'unpacked' }}"
+      - name: Installateur à signer
+        id: installer
+        if: ${{ env.SIGN == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: signpath-installer
+          path: desktop/dist/*-setup.exe
+          retention-days: 1
+          if-no-files-found: error
+      - name: Signature de l'installateur (SignPath, à approuver)
+        if: ${{ env.SIGN == 'true' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ env.SIGNING_POLICY }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: desktop/build/installer-signed
+      - name: Installateur signé, empreinte des mises à jour (latest.yml)
+        if: ${{ env.SIGN == 'true' }}
+        working-directory: desktop
+        run: |
+          setup=(build/installer-signed/*-setup.exe)
+          [[ ${#setup[@]} == 1 && -f "${setup[0]}" ]] || { echo "installateur signé introuvable" >&2; ls -R build/installer-signed >&2; exit 1; }
+          cp "${setup[0]}" dist/
+          python ../scripts/empreinte-paquet.py dist/latest.yml "dist/$(basename "${setup[0]}")"
+      - name: Signatures (exécutables, installateur)
+        if: ${{ env.SIGN == 'true' }}
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $id = (Get-Content ../app-names.json -Raw | ConvertFrom-Json).id
+          $files = @("build/win-signed/$id.exe", "build/win-signed/resources/$id-server/$id-server.exe") + (Get-ChildItem dist/*-setup.exe).FullName
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f
+            # test-signing : certificat de test, non reconnu par Windows (Status UnknownError)
+            if (-not $s.SignerCertificate) { Write-Error "non signé : $f"; exit 1 }
+            "✔ $f : $($s.SignerCertificate.Subject) ($($s.Status))"
+          }
       - name: Paquets attendus, avec la version dans leur nom
         if: ${{ !inputs.freeze-only }}
         working-directory: desktop

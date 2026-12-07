@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased — Code signing policy
+## Unreleased — Windows code signing
 
 - Code signing policy (`docs/en/code-signing.md`, `docs/fr/code-signing.md`) required by SignPath Foundation, for the signing of the Windows packages: what is signed, team roles, privacy policy (update checks, with the user's consent, are the only network access), uninstallation. Linked from the READMEs (*Code signing policy* section) and from each GitHub release's notes.
+- Packages: Windows signing with SignPath, enabled once the repository's SignPath variables and secret are set. The application's executables are signed first, then the installer and zip are built from them and the installer is signed; `scripts/empreinte-paquet.py` updates `latest.yml` with the signed installer's sha512. Each build needs two approvals on SignPath (`docs/*/development.md`).
 
 ## 0.8.1 — Fixes macOS build / release
 

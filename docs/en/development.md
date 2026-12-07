@@ -169,11 +169,46 @@ Steps:
 3. check, then push: `git push origin main vX.Y.Z`. The tag triggers the
    “Release” workflow (`.github/workflows/release.yml`): it rechecks the commit's
    versions, builds the packages for the three systems (`build.yml`) and creates
-   a **draft release** with the packages and the CHANGELOG notes;
+   a **draft release** with the packages and the CHANGELOG notes. On Windows,
+   two signing requests wait for approval on SignPath
+   ([Windows signing](#windows-signing-signpath));
 4. review the release on GitHub (*Releases* tab) and publish it: from then on, the
    installed apps are offered the update ([Updates](desktop-app.md#updates)).
 
 The script does not run the checks: run `./dev.sh all` first.
+
+### Windows signing (SignPath)
+
+The Windows packages are signed by [SignPath Foundation](https://signpath.org/)
+([code signing policy](code-signing.md)). `build.yml` builds them in two steps,
+since SignPath cannot sign the content of an NSIS installer:
+
+1. the application folder (`electron-builder --dir`), sent to SignPath, which
+   signs `alesis-kit-manager.exe` and `alesis-kit-manager-server.exe`;
+2. the installer and the zip, built from the signed folder
+   (`electron-builder --prepackaged`); the installer is sent to SignPath in turn,
+   then `scripts/empreinte-paquet.py` writes its new sha512 and size into
+   `latest.yml` (otherwise the [updates](desktop-app.md#updates) would refuse it).
+
+Each request waits (up to one hour) for an approver to approve it on
+signpath.io: two approvals per build. On a `vX.Y.Z` tag, the `release-signing`
+policy (SignPath Foundation certificate); otherwise (manual run), `test-signing`
+(test certificate, not recognized by Windows). A final step checks that the
+three files are signed.
+
+Signing is only enabled once the SignPath project is configured, in the
+repository settings (*Settings › Secrets and variables › Actions*):
+
+| Name | Kind | Value |
+|---|---|---|
+| `SIGNPATH_ORGANIZATION_ID` | variable | SignPath organization ID |
+| `SIGNPATH_PROJECT_SLUG` | variable | project slug |
+| `SIGNPATH_API_TOKEN` | secret | API token of a SignPath CI user, allowed to submit requests |
+
+In the SignPath project: the `release-signing` and `test-signing` policies, and
+two artifact configurations, `application` and `installer`, copied from
+`.signpath/artifact-configurations/`. Without `SIGNPATH_ORGANIZATION_ID`, the
+packages are built the same way, unsigned.
 
 ### Git hooks
 

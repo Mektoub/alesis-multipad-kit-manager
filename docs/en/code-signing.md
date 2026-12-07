@@ -14,8 +14,8 @@ Only the Windows packages of the desktop app, published in the
 [GitHub releases](https://github.com/Mektoub/alesis-multipad-kit-manager/releases):
 
 - the `alesis-kit-manager-X.Y.Z-win-x64-setup.exe` installer;
-- the executables built from this repository that it contains
-  (`alesis-kit-manager.exe`, `alesis-kit-manager-server.exe`).
+- the executables built from this repository that it contains, also found in
+  the `.zip` archive (`alesis-kit-manager.exe`, `alesis-kit-manager-server.exe`).
 
 They are built by GitHub Actions on GitHub-hosted runners, from the source of
 this repository at the release tag (`.github/workflows/release.yml` and

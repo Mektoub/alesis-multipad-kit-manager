@@ -15,8 +15,9 @@ Seuls les paquets Windows de l'application de bureau, publiés dans les
 [releases GitHub](https://github.com/Mektoub/alesis-multipad-kit-manager/releases) :
 
 - l'installateur `alesis-kit-manager-X.Y.Z-win-x64-setup.exe` ;
-- les exécutables construits à partir de ce dépôt qu'il contient
-  (`alesis-kit-manager.exe`, `alesis-kit-manager-server.exe`).
+- les exécutables construits à partir de ce dépôt qu'il contient, également
+  présents dans l'archive `.zip` (`alesis-kit-manager.exe`,
+  `alesis-kit-manager-server.exe`).
 
 Ils sont construits par GitHub Actions, sur des runners hébergés par GitHub, à
 partir des sources de ce dépôt au tag de la version
