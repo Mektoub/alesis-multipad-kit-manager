@@ -13,6 +13,21 @@ copy of the original backup** before loading a file produced by these tools.
 
 ![Web editor: kit list, grid of the 9 pads and settings of the selected pad](docs/images/en/overview.png)
 
+## Download
+
+The desktop app is available from the [latest release](https://github.com/Mektoub/alesis-multipad-kit-manager/releases/latest):
+
+| System | Package |
+|---|---|
+| Windows (x64) | installer `…-win-x64-setup.exe`, or `…-win-x64.zip` archive |
+| macOS (Apple Silicon) | `…-mac-arm64.dmg` |
+| Linux (Debian, Ubuntu, x64) | `…_amd64.deb` |
+
+Windows packages: free code signing provided by SignPath.io, certificate by
+SignPath Foundation (application in progress, see
+[Code signing policy](#code-signing-policy)). Installation and first launch:
+[Desktop app](docs/en/desktop-app.md).
+
 ## Commands
 
 | Command | Purpose |

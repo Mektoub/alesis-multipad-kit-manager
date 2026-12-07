@@ -13,6 +13,21 @@ copie de la sauvegarde d'origine** avant de charger un fichier produit par ces o
 
 ![Éditeur web : liste des kits, grille des 9 pads et réglages du pad choisi](docs/images/fr/overview.png)
 
+## Téléchargement
+
+L'application de bureau est disponible dans la [dernière release](https://github.com/Mektoub/alesis-multipad-kit-manager/releases/latest) :
+
+| Système | Paquet |
+|---|---|
+| Windows (x64) | installateur `…-win-x64-setup.exe`, ou archive `…-win-x64.zip` |
+| macOS (Apple Silicon) | `…-mac-arm64.dmg` |
+| Linux (Debian, Ubuntu, x64) | `…_amd64.deb` |
+
+Paquets Windows : signature du code gratuite fournie par SignPath.io, certificat
+délivré par SignPath Foundation (candidature en cours, voir
+[Code signing policy](#code-signing-policy)). Installation et premier lancement :
+[Application de bureau](docs/fr/desktop-app.md).
+
 ## Commandes
 
 | Commande | Rôle |
