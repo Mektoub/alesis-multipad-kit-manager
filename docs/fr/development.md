@@ -172,11 +172,47 @@ section (`scripts/verifier-version.py X.Y.Z`).
 3. vérifier, puis pousser : `git push origin main vX.Y.Z`. Le tag lance le
    workflow « Release » (`.github/workflows/release.yml`) : il revérifie les
    versions du commit, construit les paquets des trois systèmes (`build.yml`) et
-   crée une **release en brouillon** avec les paquets et les notes du CHANGELOG ;
+   crée une **release en brouillon** avec les paquets et les notes du CHANGELOG.
+   Sous Windows, deux demandes de signature attendent d'être approuvées sur
+   SignPath ([Signature Windows](#signature-windows-signpath)) ;
 4. relire la release sur GitHub (onglet *Releases*) et la publier : dès lors, la mise
    à jour est proposée aux applications installées ([Mises à jour](desktop-app.md#mises-à-jour)).
 
 Le script ne lance pas les vérifications : passer `./dev.sh all` avant.
+
+### Signature Windows (SignPath)
+
+Les paquets Windows sont signés par [SignPath Foundation](https://signpath.org/)
+([code signing policy](code-signing.md)). `build.yml` les construit en deux
+temps, SignPath ne sachant pas signer le contenu d'un installateur NSIS :
+
+1. le dossier de l'application (`electron-builder --dir`), envoyé à SignPath, qui
+   signe `alesis-kit-manager.exe` et `alesis-kit-manager-server.exe` ;
+2. l'installateur et le zip, construits à partir du dossier signé
+   (`electron-builder --prepackaged`) ; l'installateur est envoyé à son tour à
+   SignPath, puis `scripts/empreinte-paquet.py` reporte sa nouvelle empreinte
+   (sha512) et sa taille dans `latest.yml` (sans quoi les
+   [mises à jour](desktop-app.md#mises-à-jour) le refuseraient).
+
+Chaque demande attend (une heure au plus) qu'un approbateur l'approuve sur
+signpath.io : deux approbations par build. Sur un tag `vX.Y.Z`, politique
+`release-signing` (certificat de SignPath Foundation) ; sinon (lancement à la
+main), `test-signing` (certificat de test, non reconnu par Windows). Une
+dernière étape vérifie que les trois fichiers sont signés.
+
+La signature n'est active qu'une fois le projet SignPath configuré, dans les
+réglages du dépôt (*Settings › Secrets and variables › Actions*) :
+
+| Nom | Type | Valeur |
+|---|---|---|
+| `SIGNPATH_ORGANIZATION_ID` | variable | identifiant de l'organisation SignPath |
+| `SIGNPATH_PROJECT_SLUG` | variable | slug du projet |
+| `SIGNPATH_API_TOKEN` | secret | jeton d'API d'un utilisateur CI de SignPath, autorisé à soumettre des demandes |
+
+Dans le projet SignPath : les politiques `release-signing` et `test-signing`, et
+deux configurations d'artefact, `application` et `installer`, copiées de
+`.signpath/artifact-configurations/`. Sans `SIGNPATH_ORGANIZATION_ID`, les
+paquets sont construits de la même façon, sans signature.
 
 ### Hooks Git
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configuration d'artefact SignPath « application » : le dossier de
+     l'application Windows (win-unpacked, zippé par actions/upload-artifact),
+     dont seuls les exécutables construits par ce dépôt sont signés. Copiée dans
+     le projet SignPath (slug : application), voir docs/*/development.md. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="alesis-kit-manager.exe">
+      <authenticode-sign/>
+    </pe-file>
+    <pe-file path="resources/alesis-kit-manager-server/alesis-kit-manager-server.exe">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

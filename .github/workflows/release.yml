@@ -1,6 +1,7 @@
 # Release GitHub sur un tag vX.Y.Z (créé par ./dev.sh release X.Y.Z) : vérifie
 # que les fichiers du commit portent la version X.Y.Z, construit les paquets des
-# trois systèmes (build.yml), puis crée une release en brouillon avec les
+# trois systèmes (build.yml, paquets Windows signés par SignPath après
+# approbation, voir docs/*/development.md), puis crée une release en brouillon avec les
 # paquets et les notes de la section du CHANGELOG. La publier depuis GitHub
 # (onglet Releases) après relecture.
 name: Release
@@ -25,6 +26,8 @@ jobs:
     name: Paquets
     needs: version
     uses: ./.github/workflows/build.yml
+    secrets:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }} # signature Windows (build.yml)
 
   release:
     name: Release (brouillon)
@@ -45,6 +48,9 @@ jobs:
         run: |
           tag="$GITHUB_REF_NAME"
           python3 scripts/verifier-version.py --notes "${tag#v}" > notes.md
+          # page exigée par SignPath Foundation, citée sur chaque page de release
+          printf '\n\n---\n\n[Code signing policy](%s/%s/blob/%s/docs/en/code-signing.md)\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$tag" >> notes.md
           ls -l paquets
           if gh release view "$tag" >/dev/null 2>&1; then
             # relance du workflow : paquets remplacés, release inchangée
